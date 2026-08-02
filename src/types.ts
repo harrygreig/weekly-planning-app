@@ -81,3 +81,17 @@ export interface WeekInput {
   fixedCommitments: FixedCommitment[];
   flexibleTasks: FlexibleTask[];
 }
+
+/** Raised when a flexible task couldn't get its full target duration on a given day. */
+export interface Conflict {
+  day: DayOfWeek;
+  taskId: string;
+  taskName: string;
+  shortfallMinutes: number;
+  message: string;
+}
+
+export interface ScheduleResult {
+  week: Week;
+  conflicts: Conflict[];
+}
