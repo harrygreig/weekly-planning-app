@@ -1,44 +1,142 @@
+import { useState } from 'react';
+import './App.css';
 import { exampleWeekInput } from './data/exampleWeek';
+import type { FixedCommitment, FlexibleTask, ScheduleResult } from './types';
+import { CommitmentForm } from './components/CommitmentForm';
+import { CommitmentList } from './components/CommitmentList';
+import { ConflictList } from './components/ConflictList';
+import { TaskForm } from './components/TaskForm';
+import { TaskList } from './components/TaskList';
+import { WeekView } from './components/WeekView';
+import { DEFAULT_WAKE_TIME } from './logic/constants';
+import { getSchedulingWindow } from './logic/schedulingWindow';
 import { scheduleWeek } from './logic/scheduleWeek';
 
-/**
- * Stage 2 placeholder: dumps the full scheduled week (fixed + flexible
- * blocks) and any conflicts as plain text, so the scheduling logic can be
- * sanity-checked before the real UI exists. Replaced by the week-grid view
- * in a later stage.
- */
 export default function App() {
-  const { week, conflicts } = scheduleWeek(exampleWeekInput);
+  const [fixedCommitments, setFixedCommitments] = useState<FixedCommitment[]>(exampleWeekInput.fixedCommitments);
+  const [flexibleTasks, setFlexibleTasks] = useState<FlexibleTask[]>(exampleWeekInput.flexibleTasks);
+  const [wakeTime, setWakeTime] = useState(DEFAULT_WAKE_TIME);
+
+  const [schedule, setSchedule] = useState<ScheduleResult>(() =>
+    scheduleWeek(exampleWeekInput, { wakeTime: DEFAULT_WAKE_TIME }),
+  );
+  // The exact inputs the displayed `schedule` was generated from. Comparing
+  // current state against this by reference (rather than an effect) tells us
+  // whether there are unregenerated edits, without any mount-order footguns.
+  const [scheduledFrom, setScheduledFrom] = useState({
+    fixedCommitments,
+    flexibleTasks,
+    wakeTime,
+  });
+  const isDirty =
+    fixedCommitments !== scheduledFrom.fixedCommitments ||
+    flexibleTasks !== scheduledFrom.flexibleTasks ||
+    wakeTime !== scheduledFrom.wakeTime;
+
+  const [commitmentDraft, setCommitmentDraft] = useState<FixedCommitment | 'new' | null>(null);
+  const [taskDraft, setTaskDraft] = useState<FlexibleTask | 'new' | null>(null);
+
+  function handleRegenerate() {
+    setSchedule(scheduleWeek({ fixedCommitments, flexibleTasks }, { wakeTime }));
+    setScheduledFrom({ fixedCommitments, flexibleTasks, wakeTime });
+  }
+
+  function handleSaveCommitment(commitment: FixedCommitment) {
+    setFixedCommitments((prev) => {
+      const exists = prev.some((c) => c.id === commitment.id);
+      return exists ? prev.map((c) => (c.id === commitment.id ? commitment : c)) : [...prev, commitment];
+    });
+    setCommitmentDraft(null);
+  }
+
+  function handleDeleteCommitment(id: string) {
+    if (!confirm('Delete this fixed commitment?')) return;
+    setFixedCommitments((prev) => prev.filter((c) => c.id !== id));
+  }
+
+  function handleSaveTask(task: FlexibleTask) {
+    setFlexibleTasks((prev) => {
+      const exists = prev.some((t) => t.id === task.id);
+      return exists ? prev.map((t) => (t.id === task.id ? task : t)) : [...prev, task];
+    });
+    setTaskDraft(null);
+  }
+
+  function handleDeleteTask(id: string) {
+    if (!confirm('Delete this flexible task?')) return;
+    setFlexibleTasks((prev) => prev.filter((t) => t.id !== id));
+  }
 
   return (
-    <main style={{ fontFamily: 'monospace', padding: '1rem' }}>
-      <h1>Weekly Planner - Stage 2 (scheduling logic, no UI yet)</h1>
-      <p>Fixed and flexible blocks scheduled; week-grid view comes in stage 3.</p>
-      {week.map((day) => (
-        <section key={day.day}>
-          <h2>{day.day}</h2>
-          <ul>
-            {day.blocks.map((block) => (
-              <li key={block.id}>
-                {block.start}-{block.end} [{block.category}] {block.name}
-                {block.source === 'fixed' ? ' (fixed)' : ''}
-              </li>
-            ))}
-          </ul>
+    <div className="app">
+      <header className="app-header">
+        <h1>Weekly Planner</h1>
+        <div className="app-header-controls">
+          <label>
+            Wake time
+            <input type="time" value={wakeTime} onChange={(e) => setWakeTime(e.target.value)} />
+          </label>
+          {isDirty && <span className="dirty-note">Unsaved changes — regenerate to apply</span>}
+          <button type="button" className="regenerate-button" onClick={handleRegenerate}>
+            Regenerate week
+          </button>
+        </div>
+      </header>
+
+      <div className="app-body">
+        <div className="sidebar">
+          <section className="panel">
+            <div className="panel-header">
+              <h2>Fixed commitments</h2>
+              {commitmentDraft === null && (
+                <button type="button" onClick={() => setCommitmentDraft('new')}>
+                  Add
+                </button>
+              )}
+            </div>
+            <CommitmentList
+              commitments={fixedCommitments}
+              onEdit={(commitment) => setCommitmentDraft(commitment)}
+              onDelete={handleDeleteCommitment}
+            />
+            {commitmentDraft !== null && (
+              <CommitmentForm
+                initial={commitmentDraft === 'new' ? null : commitmentDraft}
+                onSave={handleSaveCommitment}
+                onCancel={() => setCommitmentDraft(null)}
+              />
+            )}
+          </section>
+
+          <section className="panel">
+            <div className="panel-header">
+              <h2>Flexible tasks</h2>
+              {taskDraft === null && (
+                <button type="button" onClick={() => setTaskDraft('new')}>
+                  Add
+                </button>
+              )}
+            </div>
+            <TaskList tasks={flexibleTasks} onEdit={(task) => setTaskDraft(task)} onDelete={handleDeleteTask} />
+            {taskDraft !== null && (
+              <TaskForm
+                initial={taskDraft === 'new' ? null : taskDraft}
+                onSave={handleSaveTask}
+                onCancel={() => setTaskDraft(null)}
+              />
+            )}
+          </section>
+
+          <section className="panel">
+            <h2>Conflicts</h2>
+            <ConflictList conflicts={schedule.conflicts} />
+          </section>
+        </div>
+
+        <section className="panel">
+          <WeekView week={schedule.week} schedulingWindow={getSchedulingWindow(wakeTime)} />
         </section>
-      ))}
-      <section>
-        <h2>Conflicts</h2>
-        {conflicts.length === 0 ? (
-          <p>(none)</p>
-        ) : (
-          <ul>
-            {conflicts.map((conflict) => (
-              <li key={`${conflict.day}-${conflict.taskId}`}>{conflict.message}</li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </main>
+      </div>
+    </div>
   );
 }
