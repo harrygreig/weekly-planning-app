@@ -68,7 +68,15 @@ export interface ScheduledBlock {
   category: BlockCategory;
   start: TimeString;
   end: TimeString;
-  source: 'fixed' | 'flexible';
+  source: 'fixed' | 'flexible' | 'strava';
+}
+
+/** A real Strava activity, already resolved to a single day's local start/end. */
+export interface StravaActivityBlock {
+  id: string;
+  name: string;
+  start: TimeString;
+  end: TimeString;
 }
 
 export interface Day {

@@ -68,6 +68,61 @@ button:hover {
   background: #1d4ed8;
 }
 
+.strava-connect {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.strava-connect-button {
+  background: #fc4c02;
+  color: white;
+  border-color: #fc4c02;
+  font-weight: 600;
+}
+
+.strava-connect-button:hover {
+  background: #dd4402;
+}
+
+.strava-connected-badge {
+  background: #fff1ea;
+  color: #b23a02;
+  border: 1px solid #fc4c02;
+  border-radius: 999px;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.78rem;
+}
+
+.strava-not-configured {
+  font-size: 0.78rem;
+  color: #9ca3af;
+}
+
+.strava-error {
+  color: #dc2626;
+  font-size: 0.78rem;
+  cursor: help;
+}
+
+.strava-block-badge {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  background: #fc4c02;
+  color: white;
+  font-size: 0.6rem;
+  font-weight: 600;
+  padding: 0 3px;
+  border-radius: 3px;
+  line-height: 1.3;
+}
+
+.block-strava {
+  border-left-style: dashed;
+}
+
 .dirty-note {
   font-size: 0.8rem;
   color: #b45309;

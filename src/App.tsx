@@ -5,9 +5,11 @@ import type { FixedCommitment, FlexibleTask, ScheduleResult } from './types';
 import { CommitmentForm } from './components/CommitmentForm';
 import { CommitmentList } from './components/CommitmentList';
 import { ConflictList } from './components/ConflictList';
+import { StravaConnect } from './components/StravaConnect';
 import { TaskForm } from './components/TaskForm';
 import { TaskList } from './components/TaskList';
 import { WeekView } from './components/WeekView';
+import { useStrava } from './hooks/useStrava';
 import { DEFAULT_WAKE_TIME } from './logic/constants';
 import { getSchedulingWindow } from './logic/schedulingWindow';
 import { scheduleWeek } from './logic/scheduleWeek';
@@ -38,12 +40,18 @@ export default function App() {
   const [wakeTime, setWakeTime] = useState(() => getInitialState().wakeTime);
 
   const [schedule, setSchedule] = useState<ScheduleResult>(() => getInitialState().schedule);
+  const strava = useStrava();
   // The exact inputs the displayed `schedule` was generated from. Comparing
   // current state against this by reference (rather than an effect) tells us
   // whether there are unregenerated edits, without any mount-order footguns.
   const [scheduledFrom, setScheduledFrom] = useState(() => {
     const initial = getInitialState();
-    return { fixedCommitments: initial.fixedCommitments, flexibleTasks: initial.flexibleTasks, wakeTime: initial.wakeTime };
+    return {
+      fixedCommitments: initial.fixedCommitments,
+      flexibleTasks: initial.flexibleTasks,
+      wakeTime: initial.wakeTime,
+      stravaConnected: false,
+    };
   });
 
   // Autosaves on every change to any of these - covers both "edited a
@@ -54,14 +62,28 @@ export default function App() {
   const isDirty =
     fixedCommitments !== scheduledFrom.fixedCommitments ||
     flexibleTasks !== scheduledFrom.flexibleTasks ||
-    wakeTime !== scheduledFrom.wakeTime;
+    wakeTime !== scheduledFrom.wakeTime ||
+    (strava.status === 'connected') !== scheduledFrom.stravaConnected;
 
   const [commitmentDraft, setCommitmentDraft] = useState<FixedCommitment | 'new' | null>(null);
   const [taskDraft, setTaskDraft] = useState<FlexibleTask | 'new' | null>(null);
+  const [isRegenerating, setIsRegenerating] = useState(false);
 
-  function handleRegenerate() {
-    setSchedule(scheduleWeek({ fixedCommitments, flexibleTasks }, { wakeTime }));
-    setScheduledFrom({ fixedCommitments, flexibleTasks, wakeTime });
+  async function handleRegenerate() {
+    setIsRegenerating(true);
+    try {
+      let stravaActivitiesByDay;
+      if (strava.status === 'connected') {
+        // Falls back to regenerating without Strava data on failure (e.g. proxy not
+        // running) rather than blocking the whole regenerate - strava.error still
+        // surfaces the failure next to the Connect Strava button.
+        stravaActivitiesByDay = await strava.fetchActivitiesByDay().catch(() => undefined);
+      }
+      setSchedule(scheduleWeek({ fixedCommitments, flexibleTasks }, { wakeTime, stravaActivitiesByDay }));
+      setScheduledFrom({ fixedCommitments, flexibleTasks, wakeTime, stravaConnected: strava.status === 'connected' });
+    } finally {
+      setIsRegenerating(false);
+    }
   }
 
   function handleSaveCommitment(commitment: FixedCommitment) {
@@ -95,13 +117,21 @@ export default function App() {
       <header className="app-header">
         <h1>Weekly Planner</h1>
         <div className="app-header-controls">
+          <StravaConnect
+            configured={strava.configured}
+            status={strava.status}
+            athlete={strava.athlete}
+            error={strava.error}
+            onConnect={strava.connect}
+            onDisconnect={strava.disconnect}
+          />
           <label>
             Wake time
             <input type="time" value={wakeTime} onChange={(e) => setWakeTime(e.target.value)} />
           </label>
           {isDirty && <span className="dirty-note">Unsaved changes — regenerate to apply</span>}
-          <button type="button" className="regenerate-button" onClick={handleRegenerate}>
-            Regenerate week
+          <button type="button" className="regenerate-button" onClick={handleRegenerate} disabled={isRegenerating}>
+            {isRegenerating ? 'Regenerating…' : 'Regenerate week'}
           </button>
         </div>
       </header>

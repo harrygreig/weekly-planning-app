@@ -15,9 +15,16 @@ interface WeekViewProps {
 }
 
 export function WeekView({ week, schedulingWindow }: WeekViewProps) {
-  const totalHours = (schedulingWindow.end - schedulingWindow.start) / 60;
+  // A block can fall outside the configured scheduling window - e.g. a real
+  // Strava activity logged before today's wake time. Expand the displayed
+  // range to fit everything rather than clipping blocks off the top/bottom.
+  const blockMinutes = week.flatMap((day) => day.blocks.flatMap((b) => [timeToMinutes(b.start), timeToMinutes(b.end)]));
+  const displayStart = Math.min(schedulingWindow.start, ...blockMinutes);
+  const displayEnd = Math.max(schedulingWindow.end, ...blockMinutes);
+
+  const totalHours = (displayEnd - displayStart) / 60;
   const bodyHeight = totalHours * PX_PER_HOUR;
-  const hourMarks = Array.from({ length: Math.floor(totalHours) + 1 }, (_, i) => schedulingWindow.start + i * 60);
+  const hourMarks = Array.from({ length: Math.floor(totalHours) + 1 }, (_, i) => displayStart + i * 60);
   const gridTemplateColumns = `56px repeat(${week.length}, minmax(0, 1fr))`;
   const gridlineStyle = {
     backgroundImage: `repeating-linear-gradient(to bottom, #eee 0, #eee 1px, transparent 1px, transparent ${PX_PER_HOUR}px)`,
@@ -36,7 +43,7 @@ export function WeekView({ week, schedulingWindow }: WeekViewProps) {
       <div className="week-row" style={{ gridTemplateColumns }}>
         <div className="hour-gutter" style={{ height: bodyHeight, ...gridlineStyle }}>
           {hourMarks.map((minutes) => (
-            <span key={minutes} className="hour-label" style={{ top: minutesToPx(minutes, schedulingWindow.start) }}>
+            <span key={minutes} className="hour-label" style={{ top: minutesToPx(minutes, displayStart) }}>
               {minutesToTime(minutes)}
             </span>
           ))}
@@ -47,18 +54,24 @@ export function WeekView({ week, schedulingWindow }: WeekViewProps) {
               const start = timeToMinutes(block.start);
               const end = timeToMinutes(block.end);
               const colors = CATEGORY_COLORS[block.category];
+              const isStrava = block.source === 'strava';
               return (
                 <div
                   key={block.id}
-                  className="block"
-                  title={`${block.name} (${block.start}-${block.end})`}
+                  className={isStrava ? 'block block-strava' : 'block'}
+                  title={
+                    isStrava
+                      ? `${block.name} (${block.start}-${block.end}) — from Strava, auto-detected`
+                      : `${block.name} (${block.start}-${block.end})`
+                  }
                   style={{
-                    top: minutesToPx(start, schedulingWindow.start),
-                    height: Math.max(minutesToPx(end, schedulingWindow.start) - minutesToPx(start, schedulingWindow.start), 16),
+                    top: minutesToPx(start, displayStart),
+                    height: Math.max(minutesToPx(end, displayStart) - minutesToPx(start, displayStart), 16),
                     background: colors.bg,
                     borderColor: colors.border,
                   }}
                 >
+                  {isStrava && <span className="strava-block-badge">Strava</span>}
                   <span className="block-name">{block.name}</span>
                   <span className="block-time">
                     {block.start}-{block.end}

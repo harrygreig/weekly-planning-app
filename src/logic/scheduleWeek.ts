@@ -5,6 +5,7 @@ import {
   type FlexibleTask,
   type ScheduleResult,
   type ScheduledBlock,
+  type StravaActivityBlock,
   type WeekInput,
 } from '../types';
 import { buildConflict } from './conflicts';
@@ -18,6 +19,8 @@ import { minutesToTime, timeToMinutes } from './time';
 
 export interface ScheduleOptions {
   wakeTime?: string;
+  /** Real Strava activities, keyed by the day of the week they fell on. */
+  stravaActivitiesByDay?: Map<DayOfWeek, StravaActivityBlock[]>;
 }
 
 function groupFixedByDay(fixedCommitments: FixedCommitment[]): Map<DayOfWeek, FixedCommitment[]> {
@@ -52,12 +55,28 @@ function toFlexibleBlocks(task: FlexibleTask, placed: PlacedBlock[]): ScheduledB
   }));
 }
 
+function toStravaBlock(activity: StravaActivityBlock): ScheduledBlock {
+  return {
+    id: activity.id,
+    name: activity.name,
+    category: 'exercise',
+    start: activity.start,
+    end: activity.end,
+    source: 'strava',
+  };
+}
+
 /**
  * Builds the full week: places every fixed commitment, then fits flexible
  * tasks into the remaining gaps (preferred window first, any free time
  * second), respecting priority order, the fixed-commitment buffer, and meal
  * spacing. Returns both the resulting week and any shortfalls found along
  * the way.
+ *
+ * When a Strava activity is given for a day, it's placed as its own block
+ * (occupying gap time like a fixed commitment, buffer included) and any
+ * `exercise`-category task is treated as already satisfied that day - it's
+ * not scheduled and doesn't count as a conflict.
  */
 export function scheduleWeek(input: WeekInput, options: ScheduleOptions = {}): ScheduleResult {
   const schedulingWindow = getSchedulingWindow(options.wakeTime ?? DEFAULT_WAKE_TIME);
@@ -66,14 +85,19 @@ export function scheduleWeek(input: WeekInput, options: ScheduleOptions = {}): S
 
   const week = DAYS_OF_WEEK.map((day) => {
     const fixedForDay = fixedByDay.get(day)!;
+    const stravaForDay = options.stravaActivitiesByDay?.get(day) ?? [];
     const tasksForDay = [...tasksByDay.get(day)!].sort((a, b) => a.priority - b.priority);
 
-    let gaps = findFreeGaps(fixedForDay, schedulingWindow);
+    let gaps = findFreeGaps([...fixedForDay, ...stravaForDay], schedulingWindow);
     const mealStarts: number[] = [];
-    const blocks: ScheduledBlock[] = fixedForDay.map(toFixedBlock);
+    const blocks: ScheduledBlock[] = [...fixedForDay.map(toFixedBlock), ...stravaForDay.map(toStravaBlock)];
     const conflicts: ScheduleResult['conflicts'] = [];
 
     for (const task of tasksForDay) {
+      if (task.category === 'exercise' && stravaForDay.length > 0) {
+        continue;
+      }
+
       const preferredRange = getPreferredRange(task.preferredWindow, schedulingWindow);
 
       const preferredAttempt = attemptPlace(gaps, task, task.durationMinutes, preferredRange, mealStarts);

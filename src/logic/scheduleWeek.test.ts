@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { exampleWeekInput } from '../data/exampleWeek';
 import type { DayOfWeek, FixedCommitment, FlexibleTask, WeekInput } from '../types';
 import { timeToMinutes } from './time';
-import { scheduleWeek } from './scheduleWeek';
+import { scheduleWeek, type ScheduleOptions } from './scheduleWeek';
 
 describe('scheduleWeek - smoke test', () => {
   it('runs on the example week without throwing and keeps blocks sorted', () => {
@@ -146,5 +146,61 @@ describe('scheduleWeek - task frequency', () => {
     const { week } = scheduleWeek(input);
     const daysWithCardio = week.filter((d) => d.blocks.some((b) => b.name === 'Cardio')).map((d) => d.day);
     expect(daysWithCardio).toEqual(['Wednesday', 'Thursday', 'Friday']);
+  });
+});
+
+describe('scheduleWeek - Strava integration', () => {
+  const cardioTask: FlexibleTask = {
+    id: 'cardio',
+    name: 'Cardio',
+    category: 'exercise',
+    durationMinutes: 45,
+    frequency: 'daily',
+    preferredWindow: 'anytime',
+    priority: 1,
+  };
+
+  it('treats a Strava activity as satisfying that day\'s exercise task instead of scheduling a duplicate', () => {
+    const input: WeekInput = { fixedCommitments: [], flexibleTasks: [cardioTask] };
+    const stravaActivitiesByDay = new Map([
+      ['Monday', [{ id: 'strava-1', name: 'Morning Run', start: '07:00', end: '07:45' }]],
+    ]) as ScheduleOptions['stravaActivitiesByDay'];
+
+    const { week, conflicts } = scheduleWeek(input, { stravaActivitiesByDay });
+    const monday = week.find((d) => d.day === 'Monday')!;
+
+    expect(monday.blocks).toContainEqual(
+      expect.objectContaining({ name: 'Morning Run', source: 'strava', category: 'exercise' }),
+    );
+    // Only the real Strava activity should represent exercise that day - no separately-scheduled "Cardio" block.
+    expect(monday.blocks.filter((b) => b.category === 'exercise')).toHaveLength(1);
+    expect(conflicts.some((c) => c.day === 'Monday' && c.taskId === 'cardio')).toBe(false);
+
+    // Days with no Strava activity still get Cardio scheduled normally.
+    const tuesday = week.find((d) => d.day === 'Tuesday')!;
+    expect(tuesday.blocks.some((b) => b.name === 'Cardio' && b.source === 'flexible')).toBe(true);
+  });
+
+  it('keeps other tasks from overlapping a Strava activity, buffer included', () => {
+    const studyTask: FlexibleTask = {
+      id: 'study',
+      name: 'Study',
+      category: 'study',
+      durationMinutes: 60,
+      frequency: 'daily',
+      preferredWindow: 'anytime',
+      priority: 1,
+    };
+    const input: WeekInput = { fixedCommitments: [], flexibleTasks: [studyTask] };
+    const stravaActivitiesByDay = new Map([
+      ['Monday', [{ id: 'strava-1', name: 'Morning Run', start: '07:00', end: '07:45' }]],
+    ]) as ScheduleOptions['stravaActivitiesByDay'];
+
+    const { week } = scheduleWeek(input, { stravaActivitiesByDay });
+    const monday = week.find((d) => d.day === 'Monday')!;
+    const study = monday.blocks.find((b) => b.name === 'Study')!;
+
+    // The run ends at 07:45; a non-flexible task must respect the same 60-minute buffer as a fixed commitment.
+    expect(timeToMinutes(study.start)).toBeGreaterThanOrEqual(timeToMinutes('08:45'));
   });
 });
