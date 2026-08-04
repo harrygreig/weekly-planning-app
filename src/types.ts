@@ -38,7 +38,8 @@ export type Priority = 1 | 2 | 3 | 4 | 5;
 export interface FixedCommitment {
   id: string;
   name: string;
-  day: DayOfWeek;
+  /** Applies on every day listed here (e.g. School on Mon-Fri is one commitment, not five). Non-empty. */
+  days: DayOfWeek[];
   start: TimeString;
   end: TimeString;
   category: FixedCategory;

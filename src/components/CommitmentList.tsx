@@ -1,4 +1,5 @@
-import { DAYS_OF_WEEK, type FixedCommitment } from '../types';
+import type { FixedCommitment } from '../types';
+import { earliestDayIndex, formatDays } from '../logic/formatDays';
 import { timeToMinutes } from '../logic/time';
 
 interface CommitmentListProps {
@@ -13,7 +14,7 @@ export function CommitmentList({ commitments, onEdit, onDelete }: CommitmentList
   }
 
   const sorted = [...commitments].sort((a, b) => {
-    const dayDiff = DAYS_OF_WEEK.indexOf(a.day) - DAYS_OF_WEEK.indexOf(b.day);
+    const dayDiff = earliestDayIndex(a.days) - earliestDayIndex(b.days);
     return dayDiff !== 0 ? dayDiff : timeToMinutes(a.start) - timeToMinutes(b.start);
   });
 
@@ -24,7 +25,7 @@ export function CommitmentList({ commitments, onEdit, onDelete }: CommitmentList
           <div className="entity-list-info">
             <strong>{commitment.name}</strong>
             <span>
-              {commitment.day} {commitment.start}-{commitment.end} · {commitment.category}
+              {formatDays(commitment.days)} {commitment.start}-{commitment.end} · {commitment.category}
             </span>
           </div>
           <div className="entity-list-actions">

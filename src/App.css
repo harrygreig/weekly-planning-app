@@ -171,6 +171,41 @@ button:hover {
   color: #374151;
 }
 
+.form-label {
+  display: block;
+  font-size: 0.8rem;
+  color: #374151;
+  margin-bottom: 0.2rem;
+}
+
+.day-presets {
+  display: flex;
+  gap: 0.3rem;
+  margin-bottom: 0.35rem;
+}
+
+.day-presets button {
+  font-size: 0.72rem;
+  padding: 0.2rem 0.45rem;
+}
+
+.day-checkboxes {
+  display: flex;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+
+.day-checkbox {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  padding: 0.2rem 0.4rem;
+}
+
 .entity-form input,
 .entity-form select {
   font-size: 0.85rem;

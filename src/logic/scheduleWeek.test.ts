@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { exampleWeekInput } from '../data/exampleWeek';
-import type { FixedCommitment, FlexibleTask, WeekInput } from '../types';
+import type { DayOfWeek, FixedCommitment, FlexibleTask, WeekInput } from '../types';
 import { timeToMinutes } from './time';
 import { scheduleWeek } from './scheduleWeek';
 
@@ -26,8 +26,8 @@ describe('scheduleWeek - smoke test', () => {
 describe('scheduleWeek - conflict flagging', () => {
   it('flags a shortfall and names the commitment compressing the window', () => {
     const fixedCommitments: FixedCommitment[] = [
-      { id: 'school', name: 'School', day: 'Monday', start: '07:00', end: '16:00', category: 'school' },
-      { id: 'work', name: 'Work', day: 'Monday', start: '16:30', end: '23:30', category: 'work' },
+      { id: 'school', name: 'School', days: ['Monday'], start: '07:00', end: '16:00', category: 'school' },
+      { id: 'work', name: 'Work', days: ['Monday'], start: '16:30', end: '23:30', category: 'work' },
     ];
     const flexibleTasks: FlexibleTask[] = [
       {
@@ -65,8 +65,15 @@ describe('scheduleWeek - conflict flagging', () => {
 describe('scheduleWeek - priority order', () => {
   it('gives the only available slot to the higher-priority task first', () => {
     const fixedCommitments: FixedCommitment[] = [
-      { id: 'morning-block', name: 'Morning block', day: 'Monday', start: '07:00', end: '17:00', category: 'other' },
-      { id: 'late-block', name: 'Late block', day: 'Monday', start: '18:30', end: '23:00', category: 'other' },
+      {
+        id: 'morning-block',
+        name: 'Morning block',
+        days: ['Monday'],
+        start: '07:00',
+        end: '17:00',
+        category: 'other',
+      },
+      { id: 'late-block', name: 'Late block', days: ['Monday'], start: '18:30', end: '23:00', category: 'other' },
     ];
     const makeTask = (id: string, priority: number): FlexibleTask => ({
       id,
@@ -114,10 +121,10 @@ describe('scheduleWeek - task frequency', () => {
   });
 
   it('assigns an N-times-per-week task to the N highest-capacity days', () => {
-    const busy = (day: FixedCommitment['day']): FixedCommitment => ({
+    const busy = (day: DayOfWeek): FixedCommitment => ({
       id: `busy-${day}`,
       name: 'Busy',
-      day,
+      days: [day],
       start: '07:00',
       end: '23:00',
       category: 'other',

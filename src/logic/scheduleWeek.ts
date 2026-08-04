@@ -23,7 +23,9 @@ export interface ScheduleOptions {
 function groupFixedByDay(fixedCommitments: FixedCommitment[]): Map<DayOfWeek, FixedCommitment[]> {
   const map = new Map<DayOfWeek, FixedCommitment[]>(DAYS_OF_WEEK.map((day) => [day, []]));
   for (const commitment of fixedCommitments) {
-    map.get(commitment.day)!.push(commitment);
+    for (const day of commitment.days) {
+      map.get(day)!.push(commitment);
+    }
   }
   return map;
 }

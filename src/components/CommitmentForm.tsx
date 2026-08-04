@@ -5,6 +5,8 @@ import { generateId } from '../logic/id';
 import { timeToMinutes } from '../logic/time';
 
 const CATEGORIES: FixedCategory[] = ['school', 'work', 'sport', 'other'];
+const WEEKDAYS: DayOfWeek[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+const WEEKEND: DayOfWeek[] = ['Saturday', 'Sunday'];
 
 interface CommitmentFormProps {
   initial: FixedCommitment | null;
@@ -14,11 +16,15 @@ interface CommitmentFormProps {
 
 export function CommitmentForm({ initial, onSave, onCancel }: CommitmentFormProps) {
   const [name, setName] = useState(initial?.name ?? '');
-  const [day, setDay] = useState<DayOfWeek>(initial?.day ?? 'Monday');
+  const [days, setDays] = useState<DayOfWeek[]>(initial?.days ?? ['Monday']);
   const [start, setStart] = useState(initial?.start ?? '09:00');
   const [end, setEnd] = useState(initial?.end ?? '10:00');
   const [category, setCategory] = useState<FixedCategory>(initial?.category ?? 'school');
   const [error, setError] = useState<string | null>(null);
+
+  function toggleDay(day: DayOfWeek) {
+    setDays((prev) => (prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]));
+  }
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -26,11 +32,16 @@ export function CommitmentForm({ initial, onSave, onCancel }: CommitmentFormProp
       setError('Name is required.');
       return;
     }
+    if (days.length === 0) {
+      setError('Select at least one day.');
+      return;
+    }
     if (timeToMinutes(end) <= timeToMinutes(start)) {
       setError('End time must be after start time.');
       return;
     }
-    onSave({ id: initial?.id ?? generateId(), name: name.trim(), day, start, end, category });
+    const sortedDays = [...days].sort((a, b) => DAYS_OF_WEEK.indexOf(a) - DAYS_OF_WEEK.indexOf(b));
+    onSave({ id: initial?.id ?? generateId(), name: name.trim(), days: sortedDays, start, end, category });
   }
 
   return (
@@ -39,16 +50,28 @@ export function CommitmentForm({ initial, onSave, onCancel }: CommitmentFormProp
         Name
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. School" />
       </label>
-      <label>
-        Day
-        <select value={day} onChange={(e) => setDay(e.target.value as DayOfWeek)}>
+      <div>
+        <span className="form-label">Days</span>
+        <div className="day-presets">
+          <button type="button" onClick={() => setDays(WEEKDAYS)}>
+            Weekdays
+          </button>
+          <button type="button" onClick={() => setDays(WEEKEND)}>
+            Weekend
+          </button>
+          <button type="button" onClick={() => setDays([...DAYS_OF_WEEK])}>
+            Every day
+          </button>
+        </div>
+        <div className="day-checkboxes">
           {DAYS_OF_WEEK.map((d) => (
-            <option key={d} value={d}>
-              {d}
-            </option>
+            <label key={d} className="day-checkbox" title={d}>
+              <input type="checkbox" checked={days.includes(d)} onChange={() => toggleDay(d)} />
+              {d.slice(0, 3)}
+            </label>
           ))}
-        </select>
-      </label>
+        </div>
+      </div>
       <div className="form-row">
         <label>
           Start
