@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import './App.css';
 import { exampleWeekInput } from './data/exampleWeek';
 import type { FixedCommitment, FlexibleTask, ScheduleResult } from './types';
@@ -11,23 +11,46 @@ import { WeekView } from './components/WeekView';
 import { DEFAULT_WAKE_TIME } from './logic/constants';
 import { getSchedulingWindow } from './logic/schedulingWindow';
 import { scheduleWeek } from './logic/scheduleWeek';
+import { loadPersistedState, savePersistedState, type PersistedState } from './logic/storage';
+
+// Computed once per page load (not per component instance/render), so every
+// useState initializer below reads the exact same snapshot without re-parsing
+// localStorage - and without caring that React 18 StrictMode double-invokes
+// initializers in dev, since the second call just returns the same object.
+let cachedInitialState: PersistedState | null = null;
+function getInitialState(): PersistedState {
+  if (!cachedInitialState) {
+    cachedInitialState = loadPersistedState() ?? {
+      fixedCommitments: exampleWeekInput.fixedCommitments,
+      flexibleTasks: exampleWeekInput.flexibleTasks,
+      wakeTime: DEFAULT_WAKE_TIME,
+      schedule: scheduleWeek(exampleWeekInput, { wakeTime: DEFAULT_WAKE_TIME }),
+    };
+  }
+  return cachedInitialState;
+}
 
 export default function App() {
-  const [fixedCommitments, setFixedCommitments] = useState<FixedCommitment[]>(exampleWeekInput.fixedCommitments);
-  const [flexibleTasks, setFlexibleTasks] = useState<FlexibleTask[]>(exampleWeekInput.flexibleTasks);
-  const [wakeTime, setWakeTime] = useState(DEFAULT_WAKE_TIME);
-
-  const [schedule, setSchedule] = useState<ScheduleResult>(() =>
-    scheduleWeek(exampleWeekInput, { wakeTime: DEFAULT_WAKE_TIME }),
+  const [fixedCommitments, setFixedCommitments] = useState<FixedCommitment[]>(
+    () => getInitialState().fixedCommitments,
   );
+  const [flexibleTasks, setFlexibleTasks] = useState<FlexibleTask[]>(() => getInitialState().flexibleTasks);
+  const [wakeTime, setWakeTime] = useState(() => getInitialState().wakeTime);
+
+  const [schedule, setSchedule] = useState<ScheduleResult>(() => getInitialState().schedule);
   // The exact inputs the displayed `schedule` was generated from. Comparing
   // current state against this by reference (rather than an effect) tells us
   // whether there are unregenerated edits, without any mount-order footguns.
-  const [scheduledFrom, setScheduledFrom] = useState({
-    fixedCommitments,
-    flexibleTasks,
-    wakeTime,
+  const [scheduledFrom, setScheduledFrom] = useState(() => {
+    const initial = getInitialState();
+    return { fixedCommitments: initial.fixedCommitments, flexibleTasks: initial.flexibleTasks, wakeTime: initial.wakeTime };
   });
+
+  // Autosaves on every change to any of these - covers both "edited a
+  // commitment/task" and "clicked regenerate" (which only touches `schedule`).
+  useEffect(() => {
+    savePersistedState({ fixedCommitments, flexibleTasks, wakeTime, schedule });
+  }, [fixedCommitments, flexibleTasks, wakeTime, schedule]);
   const isDirty =
     fixedCommitments !== scheduledFrom.fixedCommitments ||
     flexibleTasks !== scheduledFrom.flexibleTasks ||
