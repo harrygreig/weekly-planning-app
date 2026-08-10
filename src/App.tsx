@@ -2,21 +2,17 @@ import { useEffect, useState } from 'react';
 import './App.css';
 import { exampleWeekInput } from './data/exampleWeek';
 import type { ChecklistCategory, ChecklistItem, FixedCommitment, FlexibleTask, ScheduleResult } from './types';
-import { Checklist } from './components/Checklist';
-import { CommitmentForm } from './components/CommitmentForm';
-import { CommitmentList } from './components/CommitmentList';
-import { ConflictList } from './components/ConflictList';
-import { StravaConnect } from './components/StravaConnect';
-import { TaskForm } from './components/TaskForm';
-import { TaskList } from './components/TaskList';
-import { WeekView } from './components/WeekView';
 import { useStrava } from './hooks/useStrava';
 import { DEFAULT_WAKE_TIME } from './logic/constants';
 import { generateId } from './logic/id';
-import { getSchedulingWindow } from './logic/schedulingWindow';
 import { scheduleWeek } from './logic/scheduleWeek';
 import { loadPersistedState, savePersistedState, type PersistedState } from './logic/storage';
-import { formatFullDate, todayDateString } from './logic/today';
+import { todayDateString } from './logic/today';
+import { ChecklistPage } from './pages/ChecklistPage';
+import { ComingSoonPage } from './pages/ComingSoonPage';
+import { DailyPlannerPage } from './pages/DailyPlannerPage';
+import { HomeScreen } from './pages/HomeScreen';
+import type { Page } from './pages/types';
 
 // Computed once per page load (not per component instance/render), so every
 // useState initializer below reads the exact same snapshot without re-parsing
@@ -37,6 +33,8 @@ function getInitialState(): PersistedState {
 }
 
 export default function App() {
+  const [page, setPage] = useState<Page>('home');
+
   const [fixedCommitments, setFixedCommitments] = useState<FixedCommitment[]>(
     () => getInitialState().fixedCommitments,
   );
@@ -134,106 +132,63 @@ export default function App() {
   const studyItems = todaysItems.filter((item) => item.category === 'study');
   const generalItems = todaysItems.filter((item) => item.category === 'general');
 
-  return (
-    <div className="app">
-      <header className="app-header">
-        <h1>Weekly Planner</h1>
-        <div className="app-header-controls">
-          <StravaConnect
-            configured={strava.configured}
-            status={strava.status}
-            athlete={strava.athlete}
-            error={strava.error}
-            onConnect={strava.connect}
-            onDisconnect={strava.disconnect}
-          />
-          <label>
-            Wake time
-            <input type="time" value={wakeTime} onChange={(e) => setWakeTime(e.target.value)} />
-          </label>
-          {isDirty && <span className="dirty-note">Unsaved changes — regenerate to apply</span>}
-          <button type="button" className="regenerate-button" onClick={handleRegenerate} disabled={isRegenerating}>
-            {isRegenerating ? 'Regenerating…' : 'Regenerate week'}
-          </button>
-        </div>
-      </header>
+  let content;
+  switch (page) {
+    case 'home':
+      content = (
+        <HomeScreen
+          onNavigate={setPage}
+          conflictCount={schedule.conflicts.length}
+          checklistDoneCount={todaysItems.filter((item) => item.done).length}
+          checklistTotalCount={todaysItems.length}
+        />
+      );
+      break;
+    case 'planner':
+      content = (
+        <DailyPlannerPage
+          onNavigate={setPage}
+          fixedCommitments={fixedCommitments}
+          flexibleTasks={flexibleTasks}
+          wakeTime={wakeTime}
+          onWakeTimeChange={setWakeTime}
+          schedule={schedule}
+          isDirty={isDirty}
+          isRegenerating={isRegenerating}
+          onRegenerate={handleRegenerate}
+          commitmentDraft={commitmentDraft}
+          onCommitmentDraftChange={setCommitmentDraft}
+          onSaveCommitment={handleSaveCommitment}
+          onDeleteCommitment={handleDeleteCommitment}
+          taskDraft={taskDraft}
+          onTaskDraftChange={setTaskDraft}
+          onSaveTask={handleSaveTask}
+          onDeleteTask={handleDeleteTask}
+          strava={strava}
+        />
+      );
+      break;
+    case 'checklist':
+      content = (
+        <ChecklistPage
+          onNavigate={setPage}
+          studyItems={studyItems}
+          generalItems={generalItems}
+          onAdd={addChecklistItem}
+          onToggle={toggleChecklistItem}
+          onDelete={deleteChecklistItem}
+        />
+      );
+      break;
+    case 'diet':
+      content = <ComingSoonPage title="Diet Tracker" description="Meal and macro tracking." onNavigate={setPage} />;
+      break;
+    case 'gym':
+      content = (
+        <ComingSoonPage title="Gym Progress" description="Workout logs and progress over time." onNavigate={setPage} />
+      );
+      break;
+  }
 
-      <div className="app-body">
-        <div className="sidebar">
-          <section className="panel">
-            <div className="panel-header">
-              <h2>Fixed commitments</h2>
-              {commitmentDraft === null && (
-                <button type="button" onClick={() => setCommitmentDraft('new')}>
-                  Add
-                </button>
-              )}
-            </div>
-            <CommitmentList
-              commitments={fixedCommitments}
-              onEdit={(commitment) => setCommitmentDraft(commitment)}
-              onDelete={handleDeleteCommitment}
-            />
-            {commitmentDraft !== null && (
-              <CommitmentForm
-                initial={commitmentDraft === 'new' ? null : commitmentDraft}
-                onSave={handleSaveCommitment}
-                onCancel={() => setCommitmentDraft(null)}
-              />
-            )}
-          </section>
-
-          <section className="panel">
-            <div className="panel-header">
-              <h2>Flexible tasks</h2>
-              {taskDraft === null && (
-                <button type="button" onClick={() => setTaskDraft('new')}>
-                  Add
-                </button>
-              )}
-            </div>
-            <TaskList tasks={flexibleTasks} onEdit={(task) => setTaskDraft(task)} onDelete={handleDeleteTask} />
-            {taskDraft !== null && (
-              <TaskForm
-                initial={taskDraft === 'new' ? null : taskDraft}
-                onSave={handleSaveTask}
-                onCancel={() => setTaskDraft(null)}
-              />
-            )}
-          </section>
-
-          <section className="panel">
-            <h2>Conflicts</h2>
-            <ConflictList conflicts={schedule.conflicts} />
-          </section>
-        </div>
-
-        <div className="main">
-          <section className="panel checklist-row">
-            <div className="checklist-row-header">Today — {formatFullDate()}</div>
-            <div className="checklist-row-body">
-              <Checklist
-                title="Study checklist"
-                items={studyItems}
-                onAdd={(text) => addChecklistItem('study', text)}
-                onToggle={toggleChecklistItem}
-                onDelete={deleteChecklistItem}
-              />
-              <Checklist
-                title="Today's checklist"
-                items={generalItems}
-                onAdd={(text) => addChecklistItem('general', text)}
-                onToggle={toggleChecklistItem}
-                onDelete={deleteChecklistItem}
-              />
-            </div>
-          </section>
-
-          <section className="panel">
-            <WeekView week={schedule.week} schedulingWindow={getSchedulingWindow(wakeTime)} />
-          </section>
-        </div>
-      </div>
-    </div>
-  );
+  return <div className="app">{content}</div>;
 }
