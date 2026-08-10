@@ -1,4 +1,4 @@
-import type { FixedCommitment, FlexibleTask, ScheduleResult, TimeString } from '../types';
+import type { ChecklistItem, FixedCommitment, FlexibleTask, ScheduleResult, TimeString } from '../types';
 
 const STORAGE_KEY = 'weekly-planner:v1';
 
@@ -7,6 +7,7 @@ export interface PersistedState {
   flexibleTasks: FlexibleTask[];
   wakeTime: TimeString;
   schedule: ScheduleResult;
+  checklistItems: ChecklistItem[];
 }
 
 function isPersistedState(value: unknown): value is PersistedState {
@@ -17,7 +18,8 @@ function isPersistedState(value: unknown): value is PersistedState {
     Array.isArray(v.flexibleTasks) &&
     typeof v.wakeTime === 'string' &&
     !!v.schedule &&
-    typeof v.schedule === 'object'
+    typeof v.schedule === 'object' &&
+    Array.isArray(v.checklistItems)
   );
 }
 
@@ -45,6 +47,10 @@ export function loadPersistedState(): PersistedState | null {
       parsed.fixedCommitments = parsed.fixedCommitments
         .map(migrateFixedCommitment)
         .filter((c: FixedCommitment | null): c is FixedCommitment => c !== null);
+    }
+    // Saved before checklists existed - default to empty rather than treating the whole blob as invalid.
+    if (!Array.isArray(parsed.checklistItems)) {
+      parsed.checklistItems = [];
     }
     return isPersistedState(parsed) ? parsed : null;
   } catch {

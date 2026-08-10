@@ -104,3 +104,18 @@ export interface ScheduleResult {
   week: Week;
   conflicts: Conflict[];
 }
+
+export type ChecklistCategory = 'study' | 'general';
+
+/**
+ * Unlike everything else in this app, checklist items belong to a real
+ * calendar date ("YYYY-MM-DD"), not a recurring weekday slot - the
+ * week/schedule is a template, but a checklist is genuinely daily.
+ */
+export interface ChecklistItem {
+  id: string;
+  date: string;
+  category: ChecklistCategory;
+  text: string;
+  done: boolean;
+}
