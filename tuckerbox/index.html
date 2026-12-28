@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tuckerbox</title>
+<meta name="claude:search" content="Tuckerbox is a personal food diary and calorie tracker. Photograph or describe a meal and Claude estimates its energy, protein, carbs and fat, which you check and save. The day appears as a blue lunchbox on mango yellow that fills with eggs, rice balls and olives. Also logs water and weight and charts recent weeks. Other names: macro tracker, calorie counter, meal log.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffcb3d,#10194a);--ink:light-dark(#14205c,#fff3d0);--sheet:light-dark(#fffdf5,#1b2660);
+--box:light-dark(#2146d0,#3158e8);--well:light-dark(#17349f,#1e3fb8);--line:light-dark(#14205c38,#fff3d038);--soft:light-dark(#14205cc9,#fff3d0c9);
+--hot:light-dark(#d5361b,#ff7a5c);--btn:light-dark(#14205c,#ffcb3d);--btnink:light-dark(#fff,#10194a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Familjen Grotesk",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1000px;margin:auto;padding:16px 16px 120px}
+h1,h2,h3,p{margin:0}h1{font-size:32px;line-height:1.05}h2{font-size:24px;line-height:1.15}h3{font-size:18px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:12px;padding:8px 16px;background:none;cursor:pointer;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+.go{background:var(--btn);color:var(--btnink)}.out{box-shadow:inset 0 0 0 2px var(--ink)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;font-size:16px;padding:8px 10px;border:2px solid var(--line);border-radius:10px;background:var(--sheet)}
+label{display:block;font-weight:600;font-size:15px}label>input,label>select,label>textarea{margin-top:4px;font-weight:400}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}.grow{flex:1}
+.soft{color:var(--soft)}small,.sm{font-size:14px}
+header{margin-bottom:14px}nav button[aria-current=page]{background:var(--btn);color:var(--btnink)}
+.note{background:var(--sheet);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+#today{display:grid;gap:22px}
+.box{background:var(--box);color:#fff;border-radius:34px;padding:16px;box-shadow:inset 0 0 0 4px #ffffff30,0 8px 0 #0b1c6a;position:relative;margin-top:20px}
+.box::before{content:"";position:absolute;top:-16px;left:50%;width:120px;height:30px;margin-left:-60px;border:9px solid #d5361b;border-bottom:0;border-radius:18px 18px 0 0;z-index:-1}
+#today{isolation:isolate}
+.lid{padding:6px 10px 14px}.big{font-size:clamp(52px,14vw,92px);font-weight:700;line-height:1}
+.bar{height:16px;border-radius:9px;background:#0b1c6a;overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;background:#ffcb3d;border-radius:9px}
+.wells{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.well{background:var(--well);border-radius:20px;padding:10px;box-shadow:inset 0 5px 0 #0b1c6a80}
+.well svg{display:block;width:100%}.well b{font-size:20px;display:block;line-height:1.2}
+.cols{display:grid;gap:22px}@media(min-width:760px){.cols{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}}
+.panel{background:var(--sheet);border-radius:22px;padding:18px}
+.meal{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:10px 0;border-radius:0;border-bottom:2px solid var(--line);font-weight:400}
+.meal img,.meal .pic{width:56px;height:56px;border-radius:14px;object-fit:cover;flex:none;background:var(--bg);display:grid;place-items:center;font-weight:700;font-size:22px}
+.meal b{display:block;overflow-wrap:anywhere}.meal>strong{white-space:nowrap}
+.add{position:fixed;inset:auto 0 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--bg);z-index:2}
+.add div{max-width:1000px;margin:auto;display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px}.add button{padding:8px 4px}
+dialog{border:0;border-radius:24px;padding:20px;width:min(620px,calc(100vw - 24px));max-height:92dvh;overflow:auto;background:var(--sheet);color:var(--ink)}
+dialog::backdrop{background:#0a1030b0}dialog .stack{display:grid;gap:14px}
+#shot{width:100%;max-height:220px;object-fit:cover;border-radius:16px}
+.item{border-top:2px solid var(--line);padding-top:10px}.nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:6px}
+.nums label{font-size:13px}.nums input{padding:6px 5px}
+.err{color:var(--hot);font-weight:600}.err:empty{display:none}
+.chart{display:flex;gap:3px;height:190px;align-items:flex-end;position:relative;margin:18px 0 6px}
+.chart span{flex:1;background:var(--box);border-radius:5px 5px 0 0}.chart hr{position:absolute;inset:auto 0 auto 0;margin:0;border:0;border-top:3px dashed var(--hot)}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:16px 0}
+#toast{position:fixed;left:16px;right:16px;bottom:88px;margin:auto;max-width:440px;background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 8px 6px 16px;z-index:3}
+[hidden]{display:none!important}
+.busy{animation:p 1.2s infinite alternate}@keyframes p{to{opacity:.45}}@media(prefers-reduced-motion:reduce){.busy{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<header class="row sp"><h1>Tuckerbox</h1>
+<nav class="row" style="gap:2px" aria-label="Views"><button data-tab="today">Day</button><button data-tab="trends">Trends</button><button data-tab="setup">Targets</button></nav></header>
+<p class="note" id="status" role="status">Opening your log…</p>
+
+<section id="today">
+  <div>
+    <div class="row sp"><button id="prev" class="out" aria-label="Previous day">Back</button><h2 id="dayname"></h2><button id="next" class="out" aria-label="Next day">Next</button></div>
+    <div class="box"><div class="lid"><div class="big" id="eaten">0</div><div id="left"></div><div class="bar"><i id="ebar"></i></div></div><div class="wells" id="wells"></div></div>
+  </div>
+  <div class="cols">
+    <div class="panel"><h2>Meals</h2><div id="meals"></div></div>
+    <div class="panel" style="display:grid;gap:20px;align-content:start">
+      <div><h3>Water</h3><p class="big" style="font-size:36px" id="water"></p><div class="row" style="margin-top:8px"><button class="out" data-water="250">+250 ml</button><button class="out" data-water="600">+600 ml</button><button data-water="-250">−250</button></div></div>
+      <form id="wform"><label>Weight this day, kg (optional)<input id="weight" type="number" inputmode="decimal" min="25" max="350" step="0.1"></label><button class="out" style="margin-top:8px">Save weight</button></form>
+    </div>
+  </div>
+</section>
+
+<section id="trends" class="panel" hidden>
+  <div class="row sp"><h2 id="tfind"></h2><div class="row"><button class="out" data-span="7">7 days</button><button class="out" data-span="30">30 days</button></div></div>
+  <div class="chart" id="chart"></div><div class="row sp sm soft"><span id="t0"></span><span id="tkey"></span><span>Today</span></div>
+  <p id="tmac" style="margin:14px 0 28px"></p>
+  <h3>Weight</h3><svg id="wchart" width="100%" height="150" role="img" aria-label="Weight over time"></svg><p id="wtext" class="soft"></p>
+</section>
+
+<section id="setup" class="panel" hidden>
+  <h2>Work out a daily target</h2><p class="soft">Estimates from published energy equations. Your real needs can sit a few hundred kcal either side.</p>
+  <form id="pform"><div class="fields">
+    <label>Age<input id="age" type="number" inputmode="numeric" min="13" max="100" required></label>
+    <label>Equation<select id="sex"><option value="m">Male</option><option value="f">Female</option></select></label>
+    <label>Height, cm<input id="cm" type="number" inputmode="decimal" min="120" max="230" step="0.1" required></label>
+    <label>Weight, kg<input id="kg" type="number" inputmode="decimal" min="30" max="300" step="0.1" required></label>
+    <label>Activity<select id="act"><option value="0">Mostly sitting</option><option value="1">On my feet some of the day</option><option value="2">Training or active work most days</option><option value="3">Hard training or physical work daily</option></select></label>
+    <label>Aim<select id="aim"><option value="keep">Match what I use</option><option value="gain">Fuel training and muscle, 10% above</option><option value="cut">Lose slowly, 15% below</option></select></label>
+    <label>Show energy in<select id="unit"><option value="kcal">Calories (kcal)</option><option value="kJ">Kilojoules (kJ)</option></select></label>
+  </div><p id="calc" style="margin-bottom:14px"></p><button class="go">Save target</button></form>
+</section>
+</main>
+
+<div class="add"><div><button class="go" id="bphoto">Photo of food</button><button class="out" id="btext">Describe</button><button class="out" id="bhand">Type in</button></div></div>
+<input id="file" type="file" accept="image/*" hidden>
+<div id="toast" class="row sp" hidden role="status"><span></span><button>Undo</button></div>
+
+<dialog id="dlg" aria-labelledby="dt"><div class="stack">
+  <div class="row sp"><h2 id="dt"></h2><button id="dx">Close</button></div>
+  <img id="shot" alt="Your meal photo" hidden>
+  <div id="ask" class="stack"><label><span id="asklabel"></span><textarea id="words" rows="3"></textarea></label><button class="go" id="est"></button>
+    <div id="again"><h3>Log again</h3><input id="find" type="search" aria-label="Search past meals" placeholder="Search past meals"><div id="past"></div></div></div>
+  <div id="wait" class="row sp" hidden><p class="busy">Working out what's on the plate. This can take up to a minute.</p><button class="out" id="stop">Stop</button></div>
+  <p class="err" id="derr" role="alert"></p>
+  <div id="edit" class="stack" hidden>
+    <p id="dnote" class="soft"></p>
+    <div class="row" style="align-items:end"><label class="grow">Meal<input id="mname" maxlength="80"></label><label>Time<input id="mtime" type="time"></label></div>
+    <div id="items" class="stack"></div>
+    <div class="row sp"><button class="out" id="plus">Add an item</button><strong id="dsum"></strong></div>
+    <div id="fix"><label>Something off? Tell Claude<input id="fixt" placeholder="e.g. two slices, not one, and no butter"></label><button class="out" id="fixb" style="margin-top:8px">Re-estimate</button></div>
+    <div class="row"><button class="go grow" id="save">Save meal</button><button id="del" class="err">Delete</button></div>
+  </div>
+</div></dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const num=v=>{v=Number(v);return isFinite(v)&&v>0?v:0},r1=v=>Math.round(v*10)/10;
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const shift=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return iso(d)};
+const now=()=>new Date().toTimeString().slice(0,5),KEEP=90;
+const S={tab:'today',day:iso(new Date()),live:true,span:7,meals:[],water:{},weights:{},profile:null,draft:null};
+let root=null,sample=null,images=false,blob=null,ctl=null,undo=null,tt=0,ready=false;
+
+/* energy */
+const unit=()=>S.profile?.unit==='kJ'?'kJ':'kcal',toU=k=>Math.round(unit()==='kJ'?k*4.184:k),fromU=v=>unit()==='kJ'?num(v)/4.184:num(v);
+const en=k=>toU(k).toLocaleString()+' '+unit();
+const sum=items=>(items||[]).reduce((a,i)=>({kcal:a.kcal+num(i.kcal),p:a.p+num(i.p),c:a.c+num(i.c),f:a.f+num(i.f)}),{kcal:0,p:0,c:0,f:0});
+function target(p){
+  if(!p)return null;
+  const{age,sex,cm,kg}=p,a=num(p.act),m=cm/100;let k,why='',aim=p.aim;
+  if(age<18){ // IOM 2005 estimated energy requirement, ages 9-18
+    k=sex==='m'?88.5-61.9*age+[1,1.13,1.26,1.42][a]*(26.7*kg+903*m)+25:135.3-30.8*age+[1,1.16,1.31,1.56][a]*(10*kg+934*m)+25;
+    if(aim==='cut')aim='keep';
+    why='Under 18, this uses the teen equation, which includes energy for growth, so there is no weight-loss setting.';
+  }else{ // Mifflin-St Jeor x activity
+    k=(10*kg+6.25*cm-5*age+(sex==='m'?5:-161))*[1.3,1.5,1.7,1.9][a];
+    if(aim==='cut'&&kg/m**2<20){aim='keep';why='At this height and weight, losing is not advisable, so the target matches what you use.'}
+  }
+  if(aim==='gain')k*=1.1;
+  if(aim==='cut')k=Math.max(k*.85,sex==='m'?1500:1200);
+  k=Math.round(k/10)*10;const pr=Math.round(kg*1.6),f=Math.round(k*.3/9);
+  return{kcal:k,p:pr,f,c:Math.max(0,Math.round((k-pr*4-f*9)/4)),why};
+}
+
+/* storage: one document per meal, per water day, per weigh-in */
+const lists={meals:'meals',water:'water',weights:'weights'};
+const fail=e=>{say(e?.code==='quota_exceeded'?'Storage is full. Delete old meals to save new ones.':'That change did not save. Try again in a moment.')};
+const chain={};
+function put(list,id,data){
+  if(!root)return;const k=list+id,ref=list==='profile'?root.doc('profile'):root.doc('lists').collection(list).doc(id);
+  chain[k]=(chain[k]||Promise.resolve()).then(()=>data?ref.set(data):ref.delete()).catch(fail);
+}
+function status(t){$('status').textContent=t;$('status').hidden=!t}
+async function connect(){
+  const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
+  use('sample').then(async s=>{sample=s;if(s)images=!!(await s.limits().catch(()=>null))?.images;});
+  const[db,user]=await Promise.all([use('db'),use('user')]),id=await user?.id();
+  if(!db||!id){ready=true;status('Saving is not available in this view, so anything you add disappears when you close it. Open the page on claude.ai while signed in.');render();return}
+  root=db.collection('data/users/'+id);
+  const got=new Set(),t=setTimeout(()=>status('Your log is slow to load. What you see may be out of date.'),10000);
+  const mark=(k,s)=>{if(!s.metadata.fromCache){got.add(k);if(got.size===4){clearTimeout(t);ready=true;status('')}}render()};
+  const dead=()=>{clearTimeout(t);status('Lost the connection to your log. Reopen the page before adding more.')};
+  root.doc('profile').onSnapshot(s=>{S.profile=s.exists?s.data():null;if(s.exists)fillForm();mark('p',s)},dead);
+  const from=shift(iso(new Date()),-KEEP),L=root.doc('lists');
+  L.collection('meals').where('day','>=',from).limit(1000).onSnapshot(s=>{S.meals=s.docs.map(d=>({...d.data(),id:d.id}));mark('m',s)},dead);
+  for(const k of['water','weights'])L.collection(k).where('day','>=',from).onSnapshot(s=>{S[k]=Object.fromEntries(s.docs.map(d=>[d.id,num(d.data().v)]));mark(k,s)},dead);
+}
+
+/* drawing */
+const art={
+ p:(x,y,o)=>`<g opacity="${o}"><ellipse cx="${x}" cy="${y}" rx="8" ry="9.5" fill="#fffaf0"/><circle cx="${x}" cy="${y+1.5}" r="4.4" fill="#ffb21e"/></g>`,
+ c:(x,y,o)=>`<g opacity="${o}"><path d="M${x} ${y-8}L${x+8} ${y+7}H${x-8}Z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><rect x="${x-4}" y="${y+1}" width="8" height="8" fill="#123a2c"/></g>`,
+ f:(x,y,o)=>`<g opacity="${o}"><ellipse cx="${x}" cy="${y}" rx="8" ry="9.5" fill="#a9cf3f"/><circle cx="${x}" cy="${y-3}" r="3.4" fill="#e8452c"/></g>`};
+function well(k,name,v,t){
+  let s='';for(let i=0;i<10;i++){const o=t?Math.max(.14,Math.min(1,v/t*10-i)):.14;s+=art[k](12+i%5*19,14+(i>4)*24,o)}
+  return`<div class="well"><svg viewBox="0 0 100 52" aria-hidden="true">${s}</svg><b>${Math.round(v)} g</b><span class="sm">${name}${t?' of '+t:''}</span></div>`;
+}
+const dayMeals=d=>S.meals.filter(m=>m.day===d).sort((a,b)=>a.time<b.time?-1:1);
+const pic=m=>/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.thumb||'')?`<img src="${m.thumb}" alt="">`:`<span class="pic" aria-hidden="true">${esc((m.name||'?')[0].toUpperCase())}</span>`;
+const mealRow=(m,a)=>{const s=sum(m.items);return`<button class="meal" data-${a}="${esc(m.id)}">${pic(m)}<span class="grow"><b>${esc(m.name)}</b><span class="soft sm">${a==='open'?esc(m.time)+', ':''}P ${Math.round(s.p)} C ${Math.round(s.c)} F ${Math.round(s.f)}</span></span><strong>${en(s.kcal)}</strong></button>`};
+function render(){
+  for(const t of['today','trends','setup'])$(t).hidden=S.tab!==t;
+  document.querySelectorAll('[data-tab]').forEach(b=>b.dataset.tab===S.tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  const today=iso(new Date()),T=target(S.profile),ms=dayMeals(S.day),s=sum(ms.flatMap(m=>m.items||[]));
+  $('dayname').textContent=S.day===today?'Today':S.day===shift(today,-1)?'Yesterday':new Date(S.day+'T12:00').toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+  $('next').disabled=S.day>=today;$('prev').disabled=S.day<=shift(today,-KEEP);
+  $('eaten').textContent=toU(s.kcal).toLocaleString();
+  const d=T?T.kcal-s.kcal:0;
+  $('left').textContent=T?`${unit()} eaten. ${en(Math.abs(d))} ${d>=0?'to go':'past target'}, target ${en(T.kcal)}.`:`${unit()} eaten. Set up Targets to see how full the box should be.`;
+  $('ebar').style.width=T?Math.min(100,s.kcal/T.kcal*100)+'%':'0';
+  $('wells').innerHTML=well('p','protein',s.p,T?.p)+well('c','carbs',s.c,T?.c)+well('f','fat',s.f,T?.f);
+  $('meals').innerHTML=ms.map(m=>mealRow(m,'open')).join('')||'<p style="padding:14px 0">Nothing in the box yet. Take a photo of your next meal, or describe one you have already had.</p>';
+  $('water').textContent=((S.water[S.day]||0)/1000).toFixed(2).replace(/0$/,'')+' L';
+  if(document.activeElement!==$('weight'))$('weight').value=S.weights[S.day]||'';
+  if(S.tab==='trends')trends(today,T);
+  if(S.tab==='setup')calc();
+}
+function trends(today,T){
+  const days=Array.from({length:S.span},(_,i)=>shift(today,i-S.span+1)),tot=days.map(d=>sum(dayMeals(d).flatMap(m=>m.items||[]))),on=tot.filter(t=>t.kcal),n=on.length||1;
+  const avg=k=>on.reduce((a,t)=>a+t[k],0)/n,max=Math.max(T?.kcal||0,...tot.map(t=>t.kcal),1)*1.08;
+  $('tfind').textContent=on.length?`Averaging ${en(avg('kcal'))} on days you logged`:'No meals logged in this stretch';
+  document.querySelectorAll('[data-span]').forEach(b=>b.className=+b.dataset.span===S.span?'go':'out');
+  $('chart').innerHTML=tot.map((t,i)=>`<span style="height:${t.kcal/max*100}%" title="${days[i]}: ${en(t.kcal)}"></span>`).join('')+(T?`<hr style="bottom:${T.kcal/max*100}%">`:'');
+  $('t0').textContent=new Date(days[0]+'T12:00').toLocaleDateString(undefined,{day:'numeric',month:'short'});$('tkey').textContent=T?'Dashed line: target':'';
+  $('tmac').textContent=on.length?`${on.length} of ${S.span} days logged. Daily average: ${Math.round(avg('p'))} g protein, ${Math.round(avg('c'))} g carbs, ${Math.round(avg('f'))} g fat.`:'';
+  wdraw();
+}
+function wdraw(){
+  const w=Object.entries(S.weights).filter(e=>e[1]).sort((a,b)=>a[0]<b[0]?-1:1),W=$('wchart').clientWidth;
+  $('wchart').style.display=w.length>1?'':'none';
+  $('wtext').textContent=!w.length?'No weigh-ins yet. They are optional: add one from the Day view.':w.length===1?`${w[0][1]} kg on ${w[0][0]}. A second weigh-in starts the line.`:'Day-to-day swings of a kilo or two are mostly water. Read the overall direction.';
+  if(w.length<2||!W)return;
+  const t=w.map(e=>+new Date(e[0]+'T12:00')),v=w.map(e=>e[1]),lo=Math.min(...v)-1,hi=Math.max(...v)+1;
+  const P=w.map((e,i)=>[14+(t[i]-t[0])/(t.at(-1)-t[0])*(W-80),130-(v[i]-lo)/(hi-lo)*105]),z=P.at(-1);
+  $('wchart').innerHTML=`<polyline fill="none" stroke="var(--box)" stroke-width="4" stroke-linejoin="round" points="${P.join(' ')}"/>${P.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="var(--hot)"/>`).join('')}<text x="${z[0]+10}" y="${z[1]+5}" fill="var(--ink)" font-size="15" font-weight="700">${v.at(-1)} kg</text>`;
+}
+const wro=new ResizeObserver(()=>S.tab==='trends'&&wdraw());wro.observe($('trends'));
+
+/* targets */
+const F=['age','sex','cm','kg','act','aim','unit'];
+const readForm=()=>({age:num($('age').value),sex:$('sex').value,cm:num($('cm').value),kg:num($('kg').value),act:num($('act').value),aim:$('aim').value,unit:$('unit').value});
+let dirty=false;
+function fillForm(){if(!dirty)for(const k of F)if(S.profile?.[k]!=null)$(k).value=S.profile[k]}
+function calc(){
+  const p=readForm(),teen=p.age>0&&p.age<18,o=$('aim').querySelector('[value=cut]');o.hidden=o.disabled=teen;if(teen&&p.aim==='cut')$('aim').value=p.aim='keep';
+  const T=p.age>=13&&p.cm>=120&&p.kg>=30?target(p):null;
+  $('calc').innerHTML=T?`<strong style="font-size:24px">${p.unit==='kJ'?Math.round(T.kcal*4.184).toLocaleString()+' kJ':T.kcal.toLocaleString()+' kcal'} a day</strong><br>${T.p} g protein, ${T.c} g carbs, ${T.f} g fat. ${T.why}`:'Fill in age, height and weight to see the target.';
+}
+$('pform').oninput=()=>{dirty=true;calc()};
+$('pform').onsubmit=e=>{e.preventDefault();S.profile=readForm();dirty=false;put('profile','',S.profile);S.tab='today';render();say('Target saved')};
+
+/* toast */
+function say(t,u){$('toast').firstChild.textContent=t;$('toast').lastChild.hidden=!u;undo=u;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,u?8000:3500)}
+$('toast').lastChild.onclick=()=>{undo?.();$('toast').hidden=true};
+
+/* meal dialog */
+const strip=({id,...m})=>m;
+function storeMeal(m){S.meals=S.meals.filter(x=>x.id!==m.id).concat(m);put('meals',m.id,strip(m));render()}
+function open(mode,m){
+  ctl?.abort();S.draft=m?JSON.parse(JSON.stringify(m)):{id:'',day:S.day,time:'',name:'',items:[],thumb:'',mode};
+  S.draft.mode=mode;$('words').value='';$('find').value='';$('fixt').value='';$('derr').textContent='';stage(mode==='edit'?'edit':'ask');
+  if(!$('dlg').open)$('dlg').showModal();
+}
+function stage(s){
+  const d=S.draft;d.stage=s;$('ask').hidden=s!=='ask';$('wait').hidden=s!=='wait';$('edit').hidden=s!=='edit';
+  $('dt').textContent=s==='edit'?(d.id?'Edit meal':'Check and save'):d.mode==='photo'?'Your photo':'What did you eat?';
+  $('asklabel').textContent=d.mode==='photo'?'Anything the photo hides? (optional)':'Describe it, with amounts if you know them';
+  $('words').placeholder=d.mode==='photo'?'e.g. cooked in butter, ate about half':'e.g. two Weet-Bix with skim milk and a banana';
+  $('est').textContent='Estimate it';$('again').hidden=d.mode==='photo'||!S.meals.length;
+  const src=blob&&d.mode==='photo'?blob.url:/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.thumb||'')?d.thumb:'';$('shot').hidden=!src;if(src)$('shot').src=src;
+  if(s==='ask')past();if(s==='edit')form();
+}
+function past(){
+  const q=$('find').value.toLowerCase(),seen=new Set();
+  $('past').innerHTML=S.meals.slice().sort((a,b)=>a.day+a.time<b.day+b.time?1:-1).filter(m=>{const k=(m.name||'').toLowerCase();return k.includes(q)&&!seen.has(k)&&seen.add(k)}).slice(0,8).map(m=>mealRow(m,'again')).join('')||'<p class="soft">No match.</p>';
+}
+function form(){
+  const d=S.draft;$('dnote').textContent=d.note||'';$('dnote').hidden=!d.note;$('mname').value=d.name;$('mtime').value=d.time;$('del').hidden=!d.id;
+  const f=(i,k,l,v)=>`<label>${l}<input id="i${i}${k}" data-i="${i}" data-k="${k}" type="number" inputmode="decimal" min="0" step="any" value="${v}"></label>`;
+  $('items').innerHTML=d.items.map((t,i)=>`<div class="item"><div class="row" style="flex-wrap:nowrap"><input id="i${i}name" data-i="${i}" data-k="name" aria-label="Item name" value="${esc(t.name)}"><button data-rm="${i}" aria-label="Remove ${esc(t.name)}">Remove</button></div><div class="nums">${f(i,'g','Grams',r1(num(t.g)))}${f(i,'kcal',unit(),toU(num(t.kcal)))}${f(i,'p','Protein',r1(num(t.p)))}${f(i,'c','Carbs',r1(num(t.c)))}${f(i,'f','Fat',r1(num(t.f)))}</div></div>`).join('');
+  total();
+}
+function total(){const s=sum(S.draft.items);$('dsum').textContent=`${en(s.kcal)}, P ${Math.round(s.p)} C ${Math.round(s.c)} F ${Math.round(s.f)}`}
+$('items').oninput=e=>{
+  const{i,k}=e.target.dataset,t=S.draft.items[i];if(!t)return;
+  if(k==='name')t.name=e.target.value;
+  else if(k==='g'){const g=num(e.target.value);t.base??={...t};if(g&&num(t.base.g))for(const x of['kcal','p','c','f']){t[x]=num(t.base[x])*g/t.base.g;$('i'+i+x).value=x==='kcal'?toU(t[x]):r1(t[x])}t.g=g}
+  else{t[k]=k==='kcal'?fromU(e.target.value):num(e.target.value);delete t.base}
+  total();
+};
+$('items').onclick=e=>{const i=e.target.dataset.rm;if(i!=null){S.draft.items.splice(i,1);form()}};
+$('mname').oninput=e=>S.draft.name=e.target.value;$('mtime').oninput=e=>S.draft.time=e.target.value;
+$('plus').onclick=()=>{S.draft.items.push({name:'',g:0,kcal:0,p:0,c:0,f:0});form();$('i'+(S.draft.items.length-1)+'name').focus()};
+$('save').onclick=()=>{
+  const d=S.draft,items=d.items.filter(t=>t.name.trim()||num(t.kcal)).map(t=>({name:String(t.name).slice(0,80)||'Item',g:r1(num(t.g)),kcal:Math.round(num(t.kcal)),p:r1(num(t.p)),c:r1(num(t.c)),f:r1(num(t.f))}));
+  if(!items.length){$('derr').textContent='Add at least one item first.';return}
+  if(!ready){$('derr').textContent='Your log is still loading. Try again in a few seconds.';return}
+  storeMeal({id:d.id||'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),day:d.day,time:d.time||now(),name:d.name.trim()||items[0].name,items,thumb:d.thumb||''});
+  $('dlg').close();say(d.id?'Meal updated':'Added to the box');
+};
+$('del').onclick=()=>{const m=S.meals.find(x=>x.id===S.draft.id);$('dlg').close();if(!m)return;S.meals=S.meals.filter(x=>x!==m);put('meals',m.id,null);render();say('Meal deleted',()=>storeMeal(m))};
+$('dx').onclick=()=>$('dlg').close();$('dlg').onclose=()=>{ctl?.abort();S.draft=null;if(blob){URL.revokeObjectURL(blob.url);blob=null}};
+$('find').oninput=past;
+$('past').onclick=e=>{const m=S.meals.find(x=>x.id===e.target.closest('[data-again]')?.dataset.again);if(m){Object.assign(S.draft,{name:m.name,items:JSON.parse(JSON.stringify(m.items)),thumb:m.thumb,note:'Copied from '+m.day+'. Change the grams if the serve was different.'});stage('edit')}};
+
+/* Claude */
+const RULES=`You estimate nutrition for a personal food diary in Australia. Work out what was eaten and how much, using plates, cutlery, hands and packaging for scale. If a nutrition label is readable, use its figures for the amount eaten (one serve unless told otherwise). Include likely cooking oil, dressings and drinks. List each distinct food separately, 8 at most. Give realistic mid-range numbers, neither padded nor lowballed.
+Reply with only JSON: {"name":"short meal name","items":[{"name":"food","g":120,"kcal":200,"p":10,"c":20,"f":8}],"note":"one short sentence naming the biggest uncertainty"}
+g is grams or ml eaten; p, c, f are grams of protein, carbohydrate, fat for that amount. If there is no food, return an empty items array and say why in note. Do not comment on whether the food is healthy or on the person.`;
+const MSG={rate_limited:'Claude is at its usage limit for now. Try later, or type the numbers in.',not_granted:'Claude was not allowed for this page. You can still type meals in.',sampling_disabled:'Claude is not available on this account. You can still type meals in.',refused:'Claude could not estimate that one. Try describing it differently.',image_rejected:'That image could not be read. Try another photo.',images_unavailable:'Photos are not available in this view. Describe the meal instead.',session_expired:'Sign in to Claude again, then retry.'};
+async function estimate(extra,back){
+  const d=S.draft,withPic=d.mode==='photo'&&blob;$('derr').textContent='';
+  if(!sample){$('derr').textContent='Claude is not available in this view. Open the page on claude.ai, or type the meal in.';return}
+  if(withPic&&!images){$('derr').textContent=MSG.images_unavailable;return}
+  if(!withPic&&!extra.trim()){$('derr').textContent='Write a few words about the meal first.';return}
+  const c=ctl=new AbortController();stage('wait');
+  try{
+    const a=await sample.json(RULES+(withPic?'\n\nThe image is the meal.':'')+'\n\n'+extra.slice(0,3000),{signal:c.signal,...(withPic?{images:[blob.data]}:{})});
+    if(S.draft!==d||c.signal.aborted)return;
+    const items=(Array.isArray(a?.items)?a.items:[]).slice(0,12).map(t=>({name:String(t?.name||'Item').slice(0,80),g:num(t?.g),kcal:num(t?.kcal),p:num(t?.p),c:num(t?.c),f:num(t?.f)}));
+    if(!items.length){stage(back);$('derr').textContent=String(a?.note||'No food found there.').slice(0,200);return}
+    Object.assign(d,{items,name:String(a.name||items[0].name).slice(0,80),note:'Estimate. '+String(a.note||'').slice(0,240)});$('fixt').value='';stage('edit');
+  }catch(e){if(S.draft!==d)return;stage(back);if(e?.code!=='cancelled')$('derr').textContent=MSG[e?.code]||'The estimate did not come through. Try again.'}
+}
+$('est').onclick=()=>estimate($('words').value.trim()?'What the person says: '+$('words').value:'','ask');
+$('fixb').onclick=()=>{const t=$('fixt').value.trim();if(!t){$('derr').textContent='Say what to change first.';return}
+  estimate('Current entry: '+JSON.stringify({name:S.draft.name,items:S.draft.items.map(({base,...x})=>x)})+'\nThe person corrects it: '+t+'\nReturn the whole corrected entry, leaving unaffected items unchanged.','edit')};
+$('stop').onclick=()=>ctl?.abort();
+async function shrink(file,px,q){
+  const url=URL.createObjectURL(file),im=new Image();
+  try{im.src=url;await im.decode();const k=Math.min(1,px/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,im.naturalWidth*k);c.height=Math.max(1,im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    return{data:await new Promise(r=>c.toBlob(r,'image/jpeg',q)),uri:()=>c.toDataURL('image/jpeg',q)}}finally{URL.revokeObjectURL(url)}
+}
+$('file').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const b=await shrink(f,1300,.85),t=await shrink(f,120,.6);open('photo');blob={data:b.data,url:URL.createObjectURL(b.data)};S.draft.thumb=t.uri();stage('ask')}
+  catch{say('That image could not be opened. Try a JPEG or PNG.')}
+};
+
+/* controls */
+$('bphoto').onclick=()=>$('file').click();$('btext').onclick=()=>open('text');
+$('bhand').onclick=()=>{open('edit');$('plus').click()};
+$('meals').onclick=e=>{const m=S.meals.find(x=>x.id===e.target.closest('[data-open]')?.dataset.open);if(m)open('edit',m)};
+document.querySelector('nav').onclick=e=>{if(e.target.dataset.tab){S.tab=e.target.dataset.tab;render()}};
+const go=n=>{S.day=shift(S.day,n);S.live=S.day===iso(new Date());$('weight').blur();render()};$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
+document.querySelectorAll('[data-span]').forEach(b=>b.onclick=()=>{S.span=+b.dataset.span;render()});
+document.querySelectorAll('[data-water]').forEach(b=>b.onclick=()=>{if(!ready)return say('Your log is still loading.');const v=Math.max(0,(S.water[S.day]||0)+ +b.dataset.water);S.water={...S.water,[S.day]:v};put('water',S.day,{day:S.day,v});render()});
+$('wform').onsubmit=e=>{e.preventDefault();if(!ready)return say('Your log is still loading.');const v=num($('weight').value);S.weights={...S.weights,[S.day]:v};put('weights',S.day,v?{day:S.day,v}:null);$('weight').blur();render();say(v?'Weight saved':'Weight cleared')};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.live&&S.day!==iso(new Date())){S.day=iso(new Date());render()}});
+
+/* keep unsaved work when a new version loads */
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({tab:S.tab,day:S.day,live:S.live,span:S.span,draft:S.draft,words:$('words').value,fix:$('fixt').value,form:dirty?readForm():null}));
+function start(d){
+  if(d?.tab){S.tab=d.tab;S.span=d.span;S.live=d.live;if(!d.live)S.day=d.day;
+    if(d.form){for(const k of F)$(k).value=d.form[k]||(k==='act'?0:'');dirty=true}
+    if(d.draft){const m=d.draft;if(m.mode==='photo')m.mode='text';open(m.mode,m);S.draft.stage=m.stage;stage(m.stage==='wait'?'ask':m.stage);$('words').value=d.words||'';$('fixt').value=d.fix||''}}
+  render();connect();
+}
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>
